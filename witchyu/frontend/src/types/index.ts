@@ -51,7 +51,7 @@ export interface Booking {
   status: BookingStatus
   isCall: boolean
   createdAt: number        // epoch ms
-  expiresAt: number        // epoch ms — หมดเวลาชำระเงิน (เซิร์ฟเวอร์เป็นผู้กำหนด)
+  expiresAt: number        // epoch ms — legacy field; ไม่ใช้หมดอายุการจองแล้ว
 }
 
 // ข้อมูลที่กำลังกรอกระหว่างจอง (Booking State)

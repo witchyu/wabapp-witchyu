@@ -1,4 +1,3 @@
-import { safeCreateNotification } from './notificationService'
 import { prisma } from '../db'
 import { AppError } from '../domain/errors'
 import {
@@ -88,10 +87,6 @@ export async function uploadPaymentProof(
 
   if (booking.status !== 'pending_payment') {
     throw new AppError(409, 'INVALID_BOOKING_STATUS', 'รายการจองนี้ไม่สามารถส่งสลิปได้')
-  }
-
-  if (booking.expiresAt <= new Date()) {
-    throw new AppError(409, 'PAYMENT_EXPIRED', 'หมดเวลาชำระเงินแล้ว')
   }
 
   if (booking.paymentProofs.length > 0) {
@@ -313,95 +308,6 @@ export async function deleteCustomerPaymentProof(
   return { ok: true }
 }
 
-export async function getAdminPaymentProof(bookingId: string) {
-  const proof = await prisma.paymentProof.findFirst({
-    where: { bookingId },
-    orderBy: { submittedAt: 'desc' },
-  })
-
-  if (!proof) throw new AppError(404, 'PROOF_NOT_FOUND', 'ไม่พบสลิป')
-
-  return {
-    ...proof,
-    data: await readStoredProof(proof),
-  }
-}
-
-export async function reviewPaymentProof(
-  bookingId: string,
-  adminId: string,
-  decision: 'approved' | 'rejected',
-  note?: string,
-) {
-  const result = await prisma.$transaction(async (tx) => {
-    const proof = await tx.paymentProof.findFirst({
-      where: { bookingId, status: 'pending' },
-      orderBy: { submittedAt: 'desc' },
-    })
-
-    if (!proof) throw new AppError(404, 'PROOF_NOT_FOUND', 'ไม่พบสลิปที่รอตรวจสอบ')
-
-    const booking = await tx.booking.findUnique({
-      where: { id: bookingId },
-      include: { user: { select: { clientId: true } } },
-    })
-    if (!booking || booking.status !== 'pending_payment') {
-      throw new AppError(409, 'INVALID_BOOKING_STATUS', 'รายการจองนี้ไม่อยู่ในสถานะรอชำระเงิน')
-    }
-
-    const now = new Date()
-
-    await tx.paymentProof.update({
-      where: { id: proof.id },
-      data: {
-        status: decision,
-        reviewedAt: now,
-        reviewedByAdminId: adminId,
-        reviewNote: note?.slice(0, 500) || null,
-      },
-    })
-
-    if (decision === 'approved') {
-      await tx.booking.update({
-        where: { id: bookingId },
-        data: { status: 'confirmed' },
-      })
-    } else {
-      await tx.booking.update({
-        where: { id: bookingId },
-        data: { expiresAt: new Date(now.getTime() + 15 * 60 * 1000) },
-      })
-    }
-
-    return {
-      ok: true,
-      status: decision,
-      clientId: booking.user.clientId,
-      serviceName: booking.serviceName,
-      date: booking.date,
-      time: booking.time,
-    }
-  })
-
-  await safeCreateNotification({
-    clientId: result.clientId,
-    type: 'payment',
-    title: result.status === 'approved' ? 'ยืนยันการชำระเงินแล้ว' : 'หลักฐานการชำระเงินไม่ผ่าน',
-    message: result.status === 'approved'
-      ? `การจอง ${bookingId} ได้รับการยืนยันแล้ว`
-      : `กรุณาตรวจสอบสลิปและส่งหลักฐานใหม่สำหรับการจอง ${bookingId}`,
-    data: {
-      bookingId,
-      status: result.status,
-      serviceName: result.serviceName,
-      date: result.date,
-      time: result.time,
-    },
-  })
-
-  return { ok: true, status: result.status }
-}
-
 export async function deleteAdminPaymentProof(bookingId: string) {
   const proof = await prisma.paymentProof.findFirst({
     where: { bookingId },
@@ -416,6 +322,19 @@ export async function deleteAdminPaymentProof(bookingId: string) {
   return { ok: true }
 }
 
+export async function getAdminPaymentProof(bookingId: string) {
+  const proof = await prisma.paymentProof.findFirst({
+    where: { bookingId },
+    orderBy: { submittedAt: 'desc' },
+  })
+
+  if (!proof) throw new AppError(404, 'PROOF_NOT_FOUND', 'ไม่พบสลิป')
+
+  return {
+    ...proof,
+    data: await readStoredProof(proof),
+  }
+}
 
 /**
  * ลบหลักฐานการชำระเงินที่มีอายุครบตาม cutoff

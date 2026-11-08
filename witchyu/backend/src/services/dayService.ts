@@ -31,14 +31,14 @@ export async function loadDaySlots(
   }
   const holiday = await db.holiday.findUnique({ where: { date } })
   const hours = await db.businessHours.findUnique({ where: { dayOfWeek: dayOfWeek(date) } })
-  // ถือรอบไว้: ยืนยันแล้ว หรือรอชำระเงินที่ยังไม่หมดเวลา
+  // ถือรอบไว้: ยืนยันแล้ว หรือรอชำระเงิน (จนกว่าจะยกเลิก)
   const held = await db.booking.findMany({
     where: {
       date,
       ...(opts.excludeBookingId ? { id: { not: opts.excludeBookingId } } : {}),
       OR: [
         { status: 'confirmed' },
-        { status: 'pending_payment', expiresAt: { gt: new Date(opts.nowMs) } },
+        { status: 'pending_payment' },
       ],
     },
     select: { time: true },

@@ -4,7 +4,7 @@ import { CheckCircle2, Clock, ImagePlus, Loader2, Trash2 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import { EmptyState, ErrorState, Spinner } from '../components/states'
 import { useBooking } from '../hooks/useBooking'
-import { baht, dateLong, mmss } from '../utils/format'
+import { baht, dateLong } from '../utils/format'
 import { useToast } from '../hooks/useToast'
 import { bookingApi } from '../services/bookingApi'
 import { errorMessage } from '../services/api'
@@ -18,7 +18,6 @@ export default function Payment() {
   const { bookings, bookingsStatus, refreshBookings } = useBooking()
   const booking = bookings.find((b) => b.id === id)
 
-  const [now, setNow] = useState(Date.now())
   const [file, setFile] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState('')
   const [proofs, setProofs] = useState<Proof[]>([])
@@ -37,11 +36,6 @@ export default function Payment() {
       setLoadingProofs(false)
     }
   }
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
 
   useEffect(() => { loadProofs() }, [id])
 
@@ -86,21 +80,13 @@ export default function Payment() {
   }, [id, pendingProof?.id])
 
   const hasPendingProof = proofs.some((p) => p.status === 'pending')
-  const left = booking ? Math.max(0, Math.ceil((booking.expiresAt - now) / 1000)) : 0
-  const timedOut = left === 0 && !hasPendingProof
-  const pending = booking?.status === 'pending_payment'
-
-  useEffect(() => {
-    if (pending && timedOut && !uploading) refreshBookings()
-  }, [pending, timedOut, uploading, refreshBookings])
-
   if (!booking && bookingsStatus === 'loading') return <Spinner />
   if (!booking) return <ErrorState title="ไม่พบรายการจอง" text="ลิงก์นี้อาจไม่ถูกต้อง ลองกลับไปที่หน้าการจอง" onRetry={() => nav('/bookings')} />
   if (booking.status === 'confirmed' || booking.status === 'completed') {
     return <Navigate to={`/bookings/${booking.id}`} replace />
   }
 
-  const expired = booking.status === 'cancelled' || timedOut
+  const expired = booking.status === 'cancelled'
 
   const chooseFile = (event: ChangeEvent<HTMLInputElement>) => {
     const selected = event.target.files?.[0] ?? null
@@ -126,7 +112,7 @@ export default function Payment() {
       setFile(null)
       await loadProofs()
       await refreshBookings()
-      toast('ส่งสลิปแล้ว กรุณารอ Admin ตรวจสอบ', 'success')
+      toast('บันทึกหลักฐานการชำระเงินแล้ว', 'success')
     } catch (e) {
       toast(errorMessage(e), 'error')
     } finally {
@@ -152,7 +138,7 @@ export default function Payment() {
     return (
       <div>
         <PageHeader title="ชำระเงิน" />
-        <EmptyState icon={<Clock size={28} />} title="รายการนี้หมดเวลาชำระเงิน" text="รอบเวลานี้ถูกปล่อยคืนแล้ว คุณสามารถจองคิวใหม่ได้" action={<button onClick={() => nav('/booking', { replace: true })} className="h-12 rounded-2xl bg-purple-600 px-8 font-semibold text-white">จองคิวใหม่</button>} />
+        <EmptyState icon={<Clock size={28} />} title="รายการนี้ถูกยกเลิกแล้ว" text="คิวนี้ถูกยกเลิกแล้ว คุณสามารถจองใหม่ได้" action={<button onClick={() => nav('/booking', { replace: true })} className="h-12 rounded-2xl bg-purple-600 px-8 font-semibold text-white">จองคิวใหม่</button>} />
       </div>
     )
   }
@@ -216,7 +202,7 @@ export default function Payment() {
             <div className="flex items-center gap-2 font-semibold text-emerald-500">
               <CheckCircle2 size={20} /> ส่งหลักฐานแล้ว
             </div>
-            <p className="mt-2 text-sm text-mute">ระบบได้รับสลิปแล้ว ขณะนี้กำลังรอ Admin ตรวจสอบ การจองจะยังไม่ยืนยันจนกว่าจะได้รับอนุมัติ</p>
+            <p className="mt-2 text-sm text-mute">ระบบบันทึกหลักฐานการชำระเงินแล้ว คิวของคุณยังถูกจองไว้จนกว่าจะมีการยกเลิก</p>
 
             <div className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
               {proofImageUrl ? (
@@ -246,11 +232,6 @@ export default function Payment() {
           </div>
         ) : (
           <>
-            <div className="mt-6 text-center">
-              <div className="text-sm text-mute">เวลาที่เหลือในการชำระ</div>
-              <div className={`font-display text-3xl font-semibold ${left < 60 ? 'text-bad' : ''}`}>{mmss(left)}</div>
-            </div>
-
             <label className="mt-6 flex min-h-32 cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed border-line bg-surface p-4 text-center">
               <ImagePlus size={28} className="text-purple-400" />
               <span className="mt-2 font-semibold">{file ? file.name : 'เลือกภาพสลิปการโอนเงิน'}</span>
@@ -276,14 +257,14 @@ export default function Payment() {
               </div>
             )}
 
-            <button onClick={submitSlip} disabled={!file || uploading || left === 0} className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-purple-600 text-base font-semibold text-white active:scale-[.98] disabled:opacity-50">
-              {uploading ? <><Loader2 className="animate-spin" size={20} />กำลังส่งสลิป</> : 'ส่งสลิปเพื่อรอตรวจสอบ'}
+            <button onClick={submitSlip} disabled={!file || uploading} className="mt-5 flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-purple-600 text-base font-semibold text-white active:scale-[.98] disabled:opacity-50">
+              {uploading ? <><Loader2 className="animate-spin" size={20} />กำลังส่งสลิป</> : 'ส่งหลักฐานการชำระเงิน'}
             </button>
           </>
         )}
 
         <p className="mt-4 text-center text-xs text-mute">
-          {loadingProofs ? 'กำลังตรวจสอบสถานะสลิป...' : 'การส่งสลิปยังไม่ถือว่าชำระเงินสำเร็จ ต้องรอ Admin ตรวจสอบและอนุมัติก่อน'}
+          {loadingProofs ? 'กำลังตรวจสอบสถานะสลิป...' : 'การส่งสลิปเป็นการบันทึกหลักฐานการชำระเงิน แอดมินสามารถเปิดดูรายละเอียดได้'}
         </p>
       </div>
     </div>

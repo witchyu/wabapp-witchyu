@@ -6,7 +6,7 @@ import { prisma } from '../db'
 import { toBookingDto } from '../domain/dto'
 import { AppError } from '../domain/errors'
 import {
-  PAYMENT_LIMIT_MS, assertSlotAvailable, bookingEndMs, isEditable, nextBookingId, resolveSelection,
+  assertSlotAvailable, bookingEndMs, isEditable, nextBookingId, resolveSelection,
 } from '../domain/rules'
 import { shopNow } from '../domain/time'
 import type { CreateBookingInput, UpdateBookingInput } from '../domain/validation'
@@ -148,7 +148,7 @@ export async function createBooking(clientId: string, input: CreateBookingInput)
         relationship: c.relationship,
         isCall: sel.isCall,
         status: 'pending_payment',
-        expiresAt: new Date(nowMs + PAYMENT_LIMIT_MS),
+        expiresAt: new Date(nowMs), // legacy field; no longer used to expire bookings
       },
     })
   })
@@ -258,16 +258,16 @@ export async function mockPay(clientId: string, id: string) {
   await settleBookings()
   const cur = await findOwned(prisma, id, clientId)
   if (cur.status === 'confirmed') return toBookingDto(cur)
-  if (cur.status !== 'pending_payment') throw new AppError(409, 'EXPIRED', 'รายการนี้หมดเวลาชำระเงินหรือถูกยกเลิกแล้ว')
+  if (cur.status !== 'pending_payment') throw new AppError(409, 'INVALID_STATUS', 'รายการนี้ไม่สามารถชำระเงินจำลองได้แล้ว')
   const r = await prisma.booking.updateMany({
-    where: { id: cur.id, status: 'pending_payment', expiresAt: { gt: new Date() } },
+    where: { id: cur.id, status: 'pending_payment' },
     data: { status: 'confirmed' },
   })
-  if (r.count === 0) throw new AppError(409, 'EXPIRED', 'รายการนี้หมดเวลาชำระเงินหรือถูกยกเลิกแล้ว')
+  if (r.count === 0) throw new AppError(409, 'INVALID_STATUS', 'รายการนี้ไม่สามารถยืนยันได้แล้ว')
   return toBookingDto(await findOwned(prisma, id, clientId))
 }
 
-// รอชำระเกินกำหนด → ยกเลิก (คืนรอบเวลา) / ยืนยันแล้วและเลยเวลานัด → เสร็จแล้ว
+// ยืนยันแล้วและเลยเวลานัด → เสร็จแล้ว
 // ป้องกันคำขอพร้อมกันเรียก Settlement ซ้ำใน Node.js Process เดียว
 let settlementInFlight: Promise<void> | null = null
 let lastSettlementAt = 0
@@ -275,15 +275,6 @@ const SETTLEMENT_COOLDOWN_MS = 5_000
 
 async function runSettlement(): Promise<void> {
   const now = new Date()
-  await prisma.booking.updateMany({
-    where: {
-      status: 'pending_payment',
-      expiresAt: { lte: now },
-      paymentProofs: { none: { status: 'pending' } },
-    },
-    data: { status: 'cancelled' },
-  })
-
   const today = shopNow(now.getTime()).date
   const due = await prisma.booking.findMany({
     where: { status: 'confirmed', date: { lte: today } },

@@ -4,7 +4,6 @@ import { addDaysISO, startMs, toMinutes, type ShopNow } from './time'
 export const BOOKING_DAYS = 7
 export const MAX_QUESTIONS = 50
 export const OTHER_SERVICE_ID = 'ch-other'
-export const PAYMENT_LIMIT_MS = 15 * 60 * 1000
 // เซ็ตที่เลือกหลายรายการพร้อมกันได้ (คำถาม 2 ทางเลือก / ความรัก / การงาน / การเรียน)
 export const MULTI_GROUPS = ['choice', 'love59', 'love49', 'work', 'study']
 
@@ -189,7 +188,6 @@ export function bookingEndMs(date: string, time: string, endTime: string): numbe
 }
 
 export function isEditable(b: { status: string; expiresAtMs: number; date: string; time: string }, nowMs: number): boolean {
-  if (b.status === 'pending_payment') return b.expiresAtMs > nowMs
-  if (b.status === 'confirmed') return startMs(b.date, b.time) > nowMs
+  if (b.status === 'pending_payment' || b.status === 'confirmed') return startMs(b.date, b.time) > nowMs
   return false
 }

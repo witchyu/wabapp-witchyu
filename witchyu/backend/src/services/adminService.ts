@@ -11,9 +11,9 @@ import { readAllHours, readSettings } from './shopService'
 const notFound = (what: string) => new AppError(404, 'NOT_FOUND', `ไม่พบ${what}`)
 const isCode = (e: unknown, code: string) => (e as { code?: string })?.code === code
 
-// รายการที่ถือรอบเวลาไว้ (ยืนยันแล้ว หรือรอชำระที่ยังไม่หมดเวลา)
-const activeWhere = (now: Date): Prisma.BookingWhereInput => ({
-  OR: [{ status: 'confirmed' }, { status: 'pending_payment', expiresAt: { gt: now } }],
+// รายการที่ถือรอบเวลาไว้ (ยืนยันแล้ว หรือรอชำระจนกว่าจะยกเลิก)
+const activeWhere = (): Prisma.BookingWhereInput => ({
+  OR: [{ status: 'confirmed' }, { status: 'pending_payment' }],
 })
 
 // ---------- ภาพรวม ----------
@@ -21,7 +21,7 @@ export async function dashboard() {
   await settleBookings()
   const now = new Date()
   const today = shopNow(now.getTime()).date
-  const todayCount = await prisma.booking.count({ where: { date: today, ...activeWhere(now) } })
+  const todayCount = await prisma.booking.count({ where: { date: today, ...activeWhere() } })
   const pendingCount = await prisma.booking.count({ where: { status: 'pending_payment' } })
   const upcomingCount = await prisma.booking.count({ where: { status: 'confirmed', date: { gte: today } } })
 
@@ -97,13 +97,20 @@ export async function getBooking(id: string) {
   return toBookingDto(b)
 }
 
-// ปิดการยืนยันแบบเดิม: ต้องตรวจและอนุมัติหลักฐานผ่าน reviewPaymentProof เท่านั้น
-export async function confirmBooking(_id: string): Promise<never> {
-  throw new AppError(
-    403,
-    'PAYMENT_REVIEW_REQUIRED',
-    'กรุณาตรวจสอบและอนุมัติสลิปผ่านระบบตรวจสอบการชำระเงินเท่านั้น',
-  )
+// แอดมินยืนยันการจองที่รอชำระเงินได้โดยตรง
+export async function confirmBooking(id: string) {
+  await settleBookings()
+  const result = await prisma.booking.updateMany({
+    where: { id, status: 'pending_payment' },
+    data: { status: 'confirmed' },
+  })
+  if (result.count === 0) {
+    const current = await prisma.booking.findUnique({ where: { id } })
+    if (!current) throw notFound('รายการจอง')
+    if (current.status === 'confirmed') return toBookingDto(current)
+    throw new AppError(409, 'INVALID_STATUS', 'รายการนี้ไม่สามารถยืนยันได้แล้ว')
+  }
+  return getBooking(id)
 }
 
 export async function cancelBooking(id: string) {
@@ -388,7 +395,7 @@ export async function updateSlot(
       where: {
         time: slot.time,
         date: { gte: shopNow(Date.now()).date },
-        ...activeWhere(new Date()),
+        ...activeWhere(),
       },
     })
     if (hasFutureBooking && (time !== slot.time || endTime !== slot.endTime || patch.active === false)) {
@@ -428,7 +435,7 @@ export async function deleteSlot(id: number) {
   if (!slot) throw notFound('รอบเวลา')
   const now = new Date()
   const inUse = await prisma.booking.count({
-    where: { time: slot.time, date: { gte: shopNow(now.getTime()).date }, ...activeWhere(now) },
+    where: { time: slot.time, date: { gte: shopNow(now.getTime()).date }, ...activeWhere() },
   })
   if (inUse > 0) {
     throw new AppError(409, 'SLOT_IN_USE', `ลบไม่ได้ เพราะมีการจองรอบ ${slot.time} ที่ยังไม่ถึงเวลา ${inUse} รายการ — ให้ "ปิดรอบ" แทน หรือยกเลิกการจองเหล่านั้นก่อน`)
@@ -468,8 +475,7 @@ export async function addHoliday(input: { date: string; reason: string }) {
   if (input.date > addDaysISO(today, 365)) throw new AppError(400, 'VALIDATION', 'กำหนดล่วงหน้าได้ไม่เกิน 1 ปี')
   const holiday = await prisma.holiday.upsert({ where: { date: input.date }, update: { reason: input.reason }, create: input })
   // การจองที่มีอยู่แล้วในวันนั้นไม่ถูกยกเลิกอัตโนมัติ — แจ้งจำนวนให้แอดมินจัดการเอง
-  const now = new Date()
-  const affectedBookings = await prisma.booking.count({ where: { date: input.date, ...activeWhere(now) } })
+  const affectedBookings = await prisma.booking.count({ where: { date: input.date, ...activeWhere() } })
   return { holiday, affectedBookings }
 }
 

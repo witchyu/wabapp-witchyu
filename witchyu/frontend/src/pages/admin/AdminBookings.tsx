@@ -181,13 +181,7 @@ export default function AdminBookings() {
             <div className="flex items-center justify-between px-4 py-3"><span className="text-mute">สถานะ</span><StatusBadge status={detail.status} /></div>
           </div>
           {detail.status === 'pending_payment' && (
-            <AdminPaymentReview
-              bookingId={detail.id}
-              onReviewed={() => {
-                setDetail(null)
-                reload()
-              }}
-            />
+            <AdminPaymentReview bookingId={detail.id} />
           )}
           </>
         )}
