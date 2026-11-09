@@ -86,3 +86,18 @@ export const deletePaymentProof = asyncHandler(async (req, res) => {
   const m = await import('../services/paymentProofService.js')
   res.json(await m.deleteAdminPaymentProof(String(req.params.id)))
 })
+
+
+export const getPaymentProofImage = asyncHandler(async (req, res) => {
+  const m = await import('../services/paymentProofService.js')
+  const result = await m.getAdminPaymentProofImage(
+    String(req.params.id),
+    String(req.params.proofId),
+  )
+  res.setHeader('Cache-Control', 'private, no-store')
+  res.setHeader('Content-Type', result.mimeType)
+  res.setHeader('Content-Length', String(result.data.length))
+  res.setHeader('X-Content-Type-Options', 'nosniff')
+  res.setHeader('Content-Disposition', 'inline')
+  res.send(result.data)
+})

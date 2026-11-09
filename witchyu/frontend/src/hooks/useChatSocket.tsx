@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import type { Socket } from 'socket.io-client'
 import { createSocket } from '../services/socket'
 import type { ChatMessage, ChatRole } from '../types/chat'
+import { useToast } from './useToast'
 
 interface Ctx {
   socket: Socket | null
@@ -36,6 +37,7 @@ export function ChatSocketProvider({
   fetchNotificationUnread?: () => Promise<number>
   children: ReactNode
 }) {
+  const toast = useToast()
   const [socket, setSocket] = useState<Socket | null>(null)
   const [connected, setConnected] = useState(false)
   const [adminsOnline, setAdminsOnline] = useState(false)
@@ -77,7 +79,13 @@ export function ChatSocketProvider({
     s.on('presence:admins', (p: { online: boolean }) => setAdminsOnline(!!p?.online))
     s.on('message:new', (m: ChatMessage) => { if (m?.senderRole !== role) refreshUnread() })
     s.on('message:read', (p: { readerRole: ChatRole }) => { if (p?.readerRole === role) refreshUnread() })
-    s.on('notification:new', () => refreshNotificationUnread())
+    s.on('notification:new', (notification?: { title?: string; message?: string; type?: string }) => {
+      refreshNotificationUnread()
+      toast(
+        notification?.message || notification?.title || 'มีการแจ้งเตือนใหม่',
+        notification?.type === 'payment' ? 'success' : 'info',
+      )
+    })
     refreshUnread()
     refreshNotificationUnread()
 
@@ -98,7 +106,7 @@ export function ChatSocketProvider({
       setSocket(null)
       setConnected(false)
     }
-  }, [role, refreshUnread])
+  }, [role, refreshUnread, refreshNotificationUnread, toast])
 
   return (
     <ChatSocketCtx.Provider value={{

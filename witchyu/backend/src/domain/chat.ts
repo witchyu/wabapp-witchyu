@@ -65,6 +65,7 @@ export interface MessageRowLike {
   senderRole: string
   body: string
   clientMsgId: string | null
+  paymentProofId: string | null
   createdAt: Date
   readAt: Date | null
 }
@@ -76,6 +77,7 @@ export function toMessageDto(m: MessageRowLike) {
     senderRole: m.senderRole as ChatRole,
     body: m.body,
     clientMsgId: m.clientMsgId ?? undefined,
+    paymentProofId: m.paymentProofId ?? undefined,
     createdAt: m.createdAt.getTime(),
     readAt: m.readAt ? m.readAt.getTime() : null,
   }

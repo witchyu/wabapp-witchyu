@@ -10,7 +10,6 @@ import StatusBadge from '../../components/StatusBadge'
 import { EmptyState, ErrorState, Spinner } from '../../components/states'
 import { useToast } from '../../hooks/useToast'
 import type { Booking } from '../../types'
-import AdminPaymentReview from './AdminPaymentReview'
 import type { AdminBookingFilter } from '../../types/admin'
 import { baht, dateLong, dateShort } from '../../utils/format'
 
@@ -31,7 +30,6 @@ function Actions({ b, onDetail, onCancel, onChat, onDelete }: ActionProps) {
   return (
     <div className="flex flex-wrap gap-1.5">
       <button onClick={onDetail} className={`${btn} bg-raised`}>ดูรายละเอียด</button>
-      {b.status === 'pending_payment' && <button onClick={onDetail} className={`${btn} bg-purple-600 text-white`}>ตรวจสลิป</button>}
       {(b.status === 'pending_payment' || b.status === 'confirmed') && <button onClick={onCancel} className={`${btn} bg-bad/15 text-bad`}>ยกเลิก</button>}
       {(b.status === 'completed' || b.status === 'cancelled') && <button onClick={onDelete} className={btn + ' bg-bad/15 text-bad'}>ลบถาวร</button>}
       <button onClick={onChat} className={`${btn} bg-raised`}>แชต</button>
@@ -180,9 +178,6 @@ export default function AdminBookings() {
             ))}
             <div className="flex items-center justify-between px-4 py-3"><span className="text-mute">สถานะ</span><StatusBadge status={detail.status} /></div>
           </div>
-          {detail.status === 'pending_payment' && (
-            <AdminPaymentReview bookingId={detail.id} />
-          )}
           </>
         )}
       </BottomSheet>

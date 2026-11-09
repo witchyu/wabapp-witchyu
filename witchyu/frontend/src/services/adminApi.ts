@@ -184,6 +184,12 @@ export const adminApi = {
     guard(() => api.get<ChatPage>(`${A}/bookings/${encodeURIComponent(id)}/messages?limit=30${before ? `&before=${encodeURIComponent(before)}` : ''}`, auth())),
   chatSend: (id: string, body: string, clientMsgId: string) =>
     guard(() => api.post<{ message: ChatMessage }>(`${A}/bookings/${encodeURIComponent(id)}/messages`, { body, clientMsgId }, auth())).then((r) => r.message),
+  paymentProofImage: (bookingId: string, proofId: string) =>
+    guard(() => api.getBlob(
+      `${A}/bookings/${encodeURIComponent(bookingId)}/payment-slip/${encodeURIComponent(proofId)}/image`,
+      auth(),
+    )),
+
   chatDeleteMessage: (bookingId: string, messageId: string) =>
     guard(() => api.del<{ ok: true; id: string }>(
       `${A}/bookings/${encodeURIComponent(bookingId)}/messages/${encodeURIComponent(messageId)}`,

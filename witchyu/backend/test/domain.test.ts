@@ -36,7 +36,7 @@ const HOURS = { openTime: '18:00', closeTime: '23:00', isClosed: false }
 const NOW_MS = Date.parse('2026-10-04T12:30:00Z')
 const NOW = shopNow(NOW_MS)
 const day = (date: string, o: Partial<Parameters<typeof computeDaySlots>[0]> = {}) =>
-  computeDaySlots({ date, shopOpen: true, now: NOW, slots: SLOTS, hours: HOURS, holiday: null, counts: {}, services: [], customTimes: {}, ...o })
+  computeDaySlots({ date, shopOpen: true, now: NOW, slots: SLOTS, hours: HOURS, holiday: null, counts: {}, services: [], customTimes: {}, ...o, bookingDays: o.bookingDays ?? 30 })
 const code = (fn: () => unknown) => {
   try { fn() } catch (e) { return e instanceof AppError ? e.code : `non-AppError:${String(e)}` }
   return null

@@ -78,9 +78,9 @@ test('canSend by role and booking status', () => {
 })
 
 test('toMessageDto', () => {
-  const dto = toMessageDto({ id: 'm1', bookingId: 'WY-20261005-001', senderRole: 'admin', body: 'hi', clientMsgId: null, createdAt: new Date(1000), readAt: null })
-  assert.deepEqual(dto, { id: 'm1', bookingId: 'WY-20261005-001', senderRole: 'admin', body: 'hi', clientMsgId: undefined, createdAt: 1000, readAt: null })
-  assert.equal(toMessageDto({ id: 'm2', bookingId: 'b', senderRole: 'customer', body: 'x', clientMsgId: 'abcdefgh', createdAt: new Date(1), readAt: new Date(2) }).readAt, 2)
+  const dto = toMessageDto({ id: 'm1', bookingId: 'WY-20261005-001', senderRole: 'admin', body: 'hi', clientMsgId: null, paymentProofId: null, createdAt: new Date(1000), readAt: null })
+  assert.deepEqual(dto, { id: 'm1', bookingId: 'WY-20261005-001', senderRole: 'admin', body: 'hi', clientMsgId: undefined, paymentProofId: undefined, createdAt: 1000, readAt: null })
+  assert.equal(toMessageDto({ id: 'm2', bookingId: 'b', senderRole: 'customer', body: 'x', clientMsgId: 'abcdefgh', paymentProofId: null, createdAt: new Date(1), readAt: new Date(2) }).readAt, 2)
 })
 
 test('rate limiter used as send/typing throttle (20 per minute)', () => {

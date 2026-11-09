@@ -1,9 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { ChevronLeft, Loader2, MessageCircle, Send, WifiOff } from 'lucide-react'
+import { ChevronLeft, Loader2, MessageCircle, Send, WifiOff, X } from 'lucide-react'
 import type { ChatRole } from '../../types/chat'
 import type { useConversation } from '../../hooks/useConversation'
 import { dayKey, dayLabel, lastReadOwnId, timeLabel } from '../../utils/chat'
 import { ErrorState } from '../states'
+import { bookingApi } from '../../services/bookingApi'
+import { adminApi } from '../../services/adminApi'
 
 type Conv = ReturnType<typeof useConversation>
 interface Props {
@@ -56,6 +58,83 @@ function useVisibleViewport(): VisibleViewport | null {
   }, [])
 
   return viewport
+}
+
+function PaymentProofAttachment({
+  bookingId,
+  proofId,
+  role,
+}: {
+  bookingId: string
+  proofId: string
+  role: ChatRole
+}) {
+  const [src, setSrc] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    let objectUrl = ''
+
+    const load = async () => {
+      try {
+        const blob = role === 'admin'
+          ? await adminApi.paymentProofImage(bookingId, proofId)
+          : await bookingApi.paymentProofImage(bookingId, proofId)
+
+        if (!active) return
+        objectUrl = URL.createObjectURL(blob)
+        setSrc(objectUrl)
+      } catch {
+        if (active) setFailed(true)
+      }
+    }
+
+    void load()
+    return () => {
+      active = false
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [bookingId, proofId, role])
+
+  if (failed) {
+    return <p className="mt-2 text-xs text-bad">โหลดภาพสลิปไม่สำเร็จ</p>
+  }
+
+  return (
+    <>
+      <div className="mt-2 max-w-[240px] overflow-hidden rounded-xl border border-line bg-surface">
+        {src
+          ? <button type="button" onClick={() => setLightboxOpen(true)} className="block w-full cursor-zoom-in" aria-label="ขยายภาพสลิป"><img src={src} alt="สลิปหลักฐานการชำระเงิน" className="block h-auto w-full object-contain" /></button>
+          : <div className="px-3 py-4 text-center text-xs text-mute">กำลังโหลดภาพสลิป…</div>}
+      </div>
+      {lightboxOpen && src && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-black/85 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label="ภาพสลิปหลักฐานการชำระเงิน"
+          onClick={() => setLightboxOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(false)}
+            className="absolute left-4 top-4 z-10 grid h-11 w-11 place-items-center rounded-full bg-white/95 text-black shadow-lg"
+            aria-label="ปิดภาพ"
+          >
+            <X size={24} />
+          </button>
+          <img
+            src={src}
+            alt="สลิปหลักฐานการชำระเงิน"
+            className="max-h-[88vh] max-w-full rounded-2xl object-contain shadow-2xl"
+            onClick={(event) => event.stopPropagation()}
+          />
+        </div>
+      )}
+    </>
+  )
 }
 
 export default function ChatView({ role, conv, title, subtitle, bookingMeta, avatar, onBack, onDeleteMessage }: Props) {
@@ -179,6 +258,13 @@ export default function ChatView({ role, conv, title, subtitle, bookingMeta, ava
                   <div className={`mb-2 flex min-w-0 max-w-full ${mine ? 'justify-end' : 'justify-start'}`}>
                     <div className={`flex min-w-0 max-w-[min(82%,calc(100vw-2rem))] flex-col ${mine ? 'items-end' : 'items-start'}`}>
                       <div className={`max-w-full [overflow-wrap:anywhere] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-[15px] leading-relaxed shadow-sm ${mine ? 'rounded-br-md bg-gold text-night' : 'rounded-bl-md bg-raised text-ink'} ${m.local ? 'opacity-70' : ''}`}>{m.body}</div>
+                      {m.paymentProofId && !m.local && (
+                        <PaymentProofAttachment
+                          bookingId={m.bookingId}
+                          proofId={m.paymentProofId}
+                          role={role}
+                        />
+                      )}
                       {role === 'admin' && !m.local && onDeleteMessage && (
                         <button
                           type="button"

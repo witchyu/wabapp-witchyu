@@ -1,5 +1,8 @@
 import { prisma } from '../db'
 import { AppError } from '../domain/errors'
+import { toMessageDto } from '../domain/chat'
+import { emitMessageNew } from '../socket/realtime'
+import { safeCreateNotification } from './notificationService'
 import {
   uploadPrivatePaymentProof,
   downloadPrivatePaymentProof,
@@ -61,6 +64,62 @@ function validateFile(file: UploadedProof) {
   }
 }
 
+function bookingSummaryDate(date: string): string {
+  const [year, month, day] = date.split('-').map(Number)
+  const value = new Date(Date.UTC(year, month - 1, day, 12))
+  return new Intl.DateTimeFormat('th-TH-u-ca-gregory', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'Asia/Bangkok',
+  }).format(value)
+}
+
+function paymentBookingMessage(booking: {
+  id: string
+  serviceName: string
+  questionCount: number | null
+  date: string
+  time: string
+  price: number
+  note: string
+}) {
+  const service = booking.questionCount
+    ? `${booking.serviceName} (${booking.questionCount} คำถาม)`
+    : booking.serviceName
+
+  return [
+    `เลขที่การจอง ${booking.id}`,
+    `บริการ ${service}`,
+    `วันที่ ${bookingSummaryDate(booking.date)}`,
+    `เวลา ${booking.time} น.`,
+    `ราคา ${booking.price} บาท`,
+    `หมายเหตุ ${booking.note.trim() || '-'}`,
+    '',
+    'สลิปหลักฐานการชำระเงิน',
+  ].join('\n')
+}
+
+function proofDto(proof: {
+  id: string
+  bookingId: string
+  mimeType: string
+  originalName: string
+  size: number
+  status: string
+  submittedAt: Date
+}) {
+  return {
+    id: proof.id,
+    bookingId: proof.bookingId,
+    mimeType: proof.mimeType,
+    originalName: proof.originalName,
+    size: proof.size,
+    status: proof.status,
+    submittedAt: proof.submittedAt,
+  }
+}
+
 export async function uploadPaymentProof(
   bookingId: string,
   clientId: string,
@@ -69,14 +128,13 @@ export async function uploadPaymentProof(
   validateFile(file)
 
   const booking = await prisma.booking.findFirst({
-    where: {
-      id: bookingId,
-      user: { clientId },
-    },
+    where: { id: bookingId, user: { clientId } },
     include: {
+      user: { select: { id: true, clientId: true } },
       paymentProofs: {
-        where: { status: 'pending' },
-        select: { id: true },
+        where: { status: { in: ['pending', 'approved'] } },
+        orderBy: { submittedAt: 'desc' },
+        include: { message: true },
       },
     },
   })
@@ -85,11 +143,19 @@ export async function uploadPaymentProof(
     throw new AppError(404, 'BOOKING_NOT_FOUND', 'ไม่พบรายการจอง')
   }
 
+  if (booking.status === 'confirmed' || booking.status === 'completed') {
+    const existing = booking.paymentProofs.find(
+      (proof) => proof.status === 'approved' && proof.message?.paymentProofId === proof.id,
+    )
+    if (existing) return proofDto(existing)
+    throw new AppError(409, 'INVALID_BOOKING_STATUS', 'รายการจองนี้ไม่สามารถส่งสลิปได้')
+  }
+
   if (booking.status !== 'pending_payment') {
     throw new AppError(409, 'INVALID_BOOKING_STATUS', 'รายการจองนี้ไม่สามารถส่งสลิปได้')
   }
 
-  if (booking.paymentProofs.length > 0) {
+  if (booking.paymentProofs.some((proof) => proof.status === 'pending')) {
     throw new AppError(409, 'PROOF_ALREADY_PENDING', 'มีสลิปรอตรวจสอบอยู่แล้ว')
   }
 
@@ -99,52 +165,105 @@ export async function uploadPaymentProof(
     file.mimetype,
   )
 
+  let messageToEmit: ReturnType<typeof toMessageDto> | null = null
+  let savedProof: ReturnType<typeof proofDto> | null = null
+
   try {
-    return await prisma.paymentProof.create({
-      data: {
-        bookingId,
-        mimeType: file.mimetype,
-        data: null,
-        storageProvider: 'cloudinary',
-        cloudinaryPublicId: uploaded.publicId,
-        cloudinaryResourceType: uploaded.resourceType,
-        cloudinaryDeliveryType: uploaded.deliveryType,
-        originalName: file.originalname.slice(0, 255),
-        size: file.size,
-      },
-      select: {
-        id: true,
-        bookingId: true,
-        mimeType: true,
-        originalName: true,
-        size: true,
-        status: true,
-        submittedAt: true,
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      const proof = await tx.paymentProof.create({
+        data: {
+          bookingId,
+          mimeType: file.mimetype,
+          data: null,
+          storageProvider: 'cloudinary',
+          cloudinaryPublicId: uploaded.publicId,
+          cloudinaryResourceType: uploaded.resourceType,
+          cloudinaryDeliveryType: uploaded.deliveryType,
+          originalName: file.originalname.slice(0, 255),
+          size: file.size,
+          status: 'approved',
+        },
+        select: {
+          id: true,
+          bookingId: true,
+          mimeType: true,
+          originalName: true,
+          size: true,
+          status: true,
+          submittedAt: true,
+        },
+      })
+
+      const changed = await tx.booking.updateMany({
+        where: {
+          id: bookingId,
+          userId: booking.userId,
+          status: 'pending_payment',
+        },
+        data: { status: 'confirmed' },
+      })
+
+      if (changed.count !== 1) {
+        throw new AppError(409, 'BOOKING_ALREADY_PROCESSED', 'รายการจองนี้ได้รับการดำเนินการแล้ว')
+      }
+
+      const message = await tx.message.create({
+        data: {
+          bookingId,
+          senderRole: 'customer',
+          userId: booking.user.id,
+          body: paymentBookingMessage(booking),
+          clientMsgId: `payment_${proof.id}`,
+          paymentProofId: proof.id,
+        },
+      })
+
+      return { proof, message }
     })
+
+    messageToEmit = toMessageDto(result.message)
+    savedProof = proofDto(result.proof)
   } catch (error) {
     try {
-      await deletePrivatePaymentProof(
-        uploaded.publicId,
-        uploaded.resourceType,
-      )
+      await deletePrivatePaymentProof(uploaded.publicId, uploaded.resourceType)
     } catch (cleanupError) {
-      console.error(
-        '[payment-proof] orphaned Cloudinary upload; cleanup required',
-        {
-          bookingId,
-          publicId: uploaded.publicId,
-          error: cleanupError instanceof Error
-            ? cleanupError.message
-            : String(cleanupError),
-        },
-      )
+      console.error('[payment-proof] orphaned Cloudinary upload; cleanup required', {
+        bookingId,
+        publicId: uploaded.publicId,
+        error: cleanupError instanceof Error ? cleanupError.message : String(cleanupError),
+      })
     }
 
+    const existing = await prisma.paymentProof.findFirst({
+      where: {
+        bookingId,
+        status: 'approved',
+        message: { isNot: null },
+      },
+      orderBy: { submittedAt: 'desc' },
+    })
+
+    if (existing) return proofDto(existing)
     throw error
   }
-}
 
+  if (messageToEmit) {
+    emitMessageNew(bookingId, booking.user.clientId, messageToEmit)
+    await safeCreateNotification({
+      clientId: booking.user.clientId,
+      type: 'payment',
+      title: 'ชำระเงินสำเร็จ',
+      message: `ยืนยันการจอง ${booking.id} เรียบร้อยแล้ว`,
+      data: { bookingId: booking.id, paymentProofId: savedProof?.id },
+    })
+  }
+
+  if (!savedProof) {
+    throw new AppError(500, 'PROOF_SAVE_FAILED', 'บันทึกหลักฐานการชำระเงินไม่สำเร็จ')
+  }
+
+  return savedProof
+}
 
 type StoredProof = {
   mimeType: string
@@ -380,5 +499,29 @@ export async function cleanupExpiredPaymentProofs(cutoff: Date) {
     checked: expiredProofs.length,
     deleted,
     failed,
+  }
+}
+
+
+export async function getAdminPaymentProofImage(bookingId: string, proofId: string) {
+  const proof = await prisma.paymentProof.findFirst({
+    where: { id: proofId, bookingId },
+    select: {
+      mimeType: true,
+      data: true,
+      storageProvider: true,
+      cloudinaryPublicId: true,
+      cloudinaryResourceType: true,
+      cloudinaryDeliveryType: true,
+    },
+  })
+
+  if (!proof) {
+    throw new AppError(404, 'PROOF_NOT_FOUND', 'ไม่พบสลิป')
+  }
+
+  return {
+    mimeType: proof.mimeType,
+    data: await readStoredProof(proof),
   }
 }

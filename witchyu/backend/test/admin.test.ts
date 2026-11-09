@@ -88,7 +88,7 @@ test('computeOpenNow', () => {
 test('shop switch closes every slot (SHOP_CLOSED)', () => {
   const now = shopNow(Date.parse('2026-10-04T05:00:00Z')) // 12:00 ไทย
   const day = computeDaySlots({
-    date: '2026-10-05', shopOpen: false, now, holiday: null, counts: {}, services: [], customTimes: {},
+    date: '2026-10-05', shopOpen: false, bookingDays: 30, now, holiday: null, counts: {}, services: [], customTimes: {},
     hours: { openTime: '18:00', closeTime: '23:00', isClosed: false },
     slots: [{ time: '19:00', endTime: '20:00', isLastSlot: false, active: true }],
   })

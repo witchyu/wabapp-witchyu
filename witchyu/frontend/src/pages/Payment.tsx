@@ -112,6 +112,7 @@ export default function Payment() {
       setFile(null)
       await loadProofs()
       await refreshBookings()
+      nav(`/bookings/${booking.id}`, { replace: true })
       toast('บันทึกหลักฐานการชำระเงินแล้ว', 'success')
     } catch (e) {
       toast(errorMessage(e), 'error')

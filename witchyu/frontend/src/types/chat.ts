@@ -10,6 +10,7 @@ export interface ChatMessage {
   createdAt: number
   readAt: number | null
   clientMsgId?: string
+  paymentProofId?: string
   local?: 'sending' | 'failed' // สถานะฝั่งเครื่องเท่านั้น (ยังไม่ถูกบันทึกที่เซิร์ฟเวอร์)
 }
 

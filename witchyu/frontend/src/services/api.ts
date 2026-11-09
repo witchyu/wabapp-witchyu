@@ -61,7 +61,7 @@ async function get<T>(path: string, extra?: Record<string, string>): Promise<T> 
   }
 }
 
-async function getBlob(path: string): Promise<Blob> {
+async function getBlob(path: string, extra?: Record<string, string>): Promise<Blob> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), 60000)
 
@@ -71,6 +71,7 @@ async function getBlob(path: string): Promise<Blob> {
       headers: {
         'X-Client-Id': getClientId(),
         ...(getCustomerToken() ? { Authorization: `Bearer ${getCustomerToken()}` } : {}),
+        ...extra,
       },
       signal: ctrl.signal,
     })

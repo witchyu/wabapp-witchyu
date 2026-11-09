@@ -95,6 +95,7 @@ test('settings: updateSettings persists shop switches and all retention values',
   assert.deepEqual(readBack, {
     shopOpen: false,
     callsEnabled: false,
+    bookingDays: 7,
     customerDataRetentionDays: 45,
     bookingRetentionDays: 60,
     chatRetentionDays: 15,

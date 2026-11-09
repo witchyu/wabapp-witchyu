@@ -188,6 +188,7 @@ export function bookingEndMs(date: string, time: string, endTime: string): numbe
 }
 
 export function isEditable(b: { status: string; expiresAtMs: number; date: string; time: string }, nowMs: number): boolean {
-  if (b.status === 'pending_payment' || b.status === 'confirmed') return startMs(b.date, b.time) > nowMs
+  if (b.status === 'pending_payment') return b.expiresAtMs > nowMs && startMs(b.date, b.time) > nowMs
+  if (b.status === 'confirmed') return startMs(b.date, b.time) > nowMs
   return false
 }

@@ -24,6 +24,7 @@ adminRoutes.get('/bookings', c.listBookings)
 adminRoutes.get('/bookings/:id', c.getBooking)
 
 adminRoutes.get('/bookings/:id/payment-slip', c.getPaymentProof)
+adminRoutes.get('/bookings/:id/payment-slip/:proofId/image', c.getPaymentProofImage)
 adminRoutes.delete('/bookings/:id/payment-slip', c.deletePaymentProof)
 adminRoutes.post('/bookings/:id/confirm', c.confirmBooking)
 adminRoutes.post('/bookings/:id/cancel', c.cancelBooking)
