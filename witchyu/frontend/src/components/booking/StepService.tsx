@@ -14,7 +14,10 @@ export default function StepService() {
   const { services: SERVICES } = useServices()
   const groups = serviceCategoryOptions(SERVICES)
   const [openIds, setOpenIds] = useState<string[]>([])
+  const [activeGroupId, setActiveGroupId] = useState('')
   const { serviceIds, multi, questionCount } = draft
+  const visibleGroups = multi ? groups.filter((g) => g.multi) : groups
+  const activeGroup = visibleGroups.find((g) => g.id === activeGroupId) ?? visibleGroups[0]
 
   // กล่องข้อความของ "อื่นๆ" (คำถาม 2 ทางเลือก)
   const [otherOpen, setOtherOpen] = useState(false)
@@ -78,7 +81,35 @@ export default function StepService() {
     <div className="grid gap-7">
       {multi && <p className="rounded-xl bg-gold/10 px-3 py-2 text-sm text-gold">โหมดเลือกหลายรายการ — เลือกได้เฉพาะหมวดที่ Admin อนุญาตให้เลือกหลายบริการ</p>}
 
-      {groups.map((g) => {
+      {visibleGroups.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="หมวดหมู่บริการ"
+          className="flex gap-2 overflow-x-auto pb-2"
+        >
+          {visibleGroups.map((g) => {
+            const active = activeGroup?.id === g.id
+            return (
+              <button
+                key={g.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => setActiveGroupId(g.id)}
+                className={`shrink-0 whitespace-nowrap rounded-full border px-4 py-2 text-sm font-medium transition-colors ${
+                  active
+                    ? 'border-gold bg-gold text-night'
+                    : 'border-line bg-surface text-mute'
+                }`}
+              >
+                {g.label}
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {visibleGroups.filter((g) => g.id === activeGroup?.id).map((g) => {
         const list = SERVICES.filter((s) =>
           s.active &&
           s.category?.active !== false &&

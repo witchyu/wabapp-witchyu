@@ -112,7 +112,7 @@ export default function Booking() {
           navOpen
             ? 'bottom-[calc(64px+env(safe-area-inset-bottom,0px))]'
             : 'bottom-[env(safe-area-inset-bottom,0px)]'
-        } z-40 border-t border-line bg-surface/95 px-4 pt-3 shadow-[0_-12px_40px_rgba(0,0,0,0.18)] backdrop-blur lg:bottom-0 lg:px-8`}
+        } z-40 border-t border-line bg-surface/95 px-4 pt-3 shadow-[0_-12px_40px_rgba(0,0,0,0.18)] backdrop-blur lg:px-8`}
         style={{ paddingBottom: '12px' }}
       >
         <div className={`mx-auto w-full ${step === 1 ? 'max-w-6xl' : 'max-w-3xl'}`}>
