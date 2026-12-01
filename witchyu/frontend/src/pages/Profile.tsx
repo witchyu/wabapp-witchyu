@@ -1,15 +1,15 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, ChevronRight, ClipboardList, Instagram, LogOut, Mail, MessageCircle, Moon, Sun, Trash2, UserRound } from 'lucide-react'
+import { ChevronRight, LogOut, Trash2 } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import BottomSheet from '../components/BottomSheet'
 import Modal from '../components/Modal'
 import { useBooking } from '../hooks/useBooking'
 import { useToast } from '../hooks/useToast'
-import { RELATIONSHIPS, SHOP } from '../data/shop'
+import { RELATIONSHIPS } from '../data/shop'
 import type { CustomerInfo } from '../types'
-import { useTheme } from '../components/ThemeProvider'
 import { useAuth } from '../hooks/useAuth'
+import { customerAvatarApi, type AvatarId } from '../services/customerAvatar'
 
 const input = 'h-12 w-full rounded-xl border border-line bg-night px-4 text-ink focus:border-gold focus:outline-none'
 
@@ -17,63 +17,124 @@ export default function Profile() {
   const nav = useNavigate()
   const toast = useToast()
   const { profile, setProfile, hasSavedCustomer, clearSavedCustomer } = useBooking()
-  const { user, logout } = useAuth()
-  const { theme, toggleTheme } = useTheme()
+  const { user, ready, logout } = useAuth()
+  const [avatarId, setAvatarId] = useState<AvatarId>('live')
+  const [selectedAvatarId, setSelectedAvatarId] = useState<AvatarId>('live')
+  const [avatarLoading, setAvatarLoading] = useState(true)
+  const [avatarSaving, setAvatarSaving] = useState(false)
   const [askClear, setAskClear] = useState(false)
-  const [contactOpen, setContactOpen] = useState(false)
   const [editing, setEditing] = useState(false)
   const [form, setForm] = useState<CustomerInfo>(profile)
+
+  useEffect(() => {
+    if (!ready) return
+
+    let active = true
+    setAvatarLoading(true)
+
+    customerAvatarApi.get()
+      .then(({ avatarId: savedAvatarId }) => {
+        if (!active) return
+        setAvatarId(savedAvatarId)
+        setSelectedAvatarId(savedAvatarId)
+      })
+      .catch(() => {
+        if (active) toast('โหลดรูปโปรไฟล์ไม่สำเร็จ', 'error')
+      })
+      .finally(() => {
+        if (active) setAvatarLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [ready, user?.id])
 
   const handleLogout = () => {
     logout()
     toast('ออกจากระบบแล้ว ข้อมูลการจองและโปรไฟล์ในอุปกรณ์ยังอยู่', 'success')
     nav('/')
   }
-  const save = () => {
+  const save = async () => {
     const age = Number(form.age)
     if (!form.nickname.trim() || !form.fullName.trim()) return toast('กรุณากรอกชื่อเล่นและชื่อจริง', 'error')
     if (!form.age || age < 1 || age > 120) return toast('กรุณากรอกอายุให้ถูกต้อง', 'error')
-    setProfile(form)
-    setEditing(false)
-    toast('บันทึกข้อมูลแล้ว', 'success')
+
+    setAvatarSaving(true)
+    try {
+      const savedAvatar = await customerAvatarApi.save(selectedAvatarId)
+      setAvatarId(savedAvatar.avatarId)
+      setProfile(form)
+      setEditing(false)
+      toast('บันทึกข้อมูลแล้ว', 'success')
+    } catch {
+      toast('บันทึกรูปโปรไฟล์ไม่สำเร็จ กรุณาลองอีกครั้ง', 'error')
+    } finally {
+      setAvatarSaving(false)
+    }
   }
 
   const menu: { icon: ReactNode; label: string; onClick: () => void; soon?: boolean; disabled?: boolean }[] = [
-    { icon: <UserRound size={20} />, label: 'ข้อมูลส่วนตัว', onClick: () => { setForm(profile); setEditing(true) } },
-    { icon: <ClipboardList size={20} />, label: 'ประวัติการจอง', onClick: () => nav('/bookings') },
-    { icon: <Trash2 size={20} />, label: 'ล้างข้อมูลที่บันทึกไว้', onClick: () => (hasSavedCustomer ? setAskClear(true) : toast('ยังไม่มีข้อมูลที่บันทึกไว้ในอุปกรณ์นี้', 'info')) },
-    { icon: <Bell size={20} />, label: 'การแจ้งเตือน', onClick: () => nav('/notifications') },
-    { icon: <Mail size={20} />, label: 'ติดต่อเรา', onClick: () => setContactOpen(true) },
-    {
-      icon: theme === 'dark' ? <Sun size={20} /> : <Moon size={20} />,
-      label: theme === 'dark' ? 'โหมดสว่าง' : 'โหมดมืด',
-      onClick: toggleTheme,
-    },
     ...(user
       ? [{ icon: <LogOut size={20} />, label: 'ออกจากระบบ', onClick: handleLogout }]
-      : [
-          { icon: <UserRound size={20} />, label: 'เข้าสู่ระบบ', onClick: () => nav('/login') },
-          { icon: <LogOut size={20} />, label: 'สมัครสมาชิก', onClick: () => nav('/register') },
-        ]),
+      : []),
   ]
 
   return (
     <div>
       <PageHeader title="โปรไฟล์" />
       <div className="flex flex-col items-center px-5 pt-6">
-        <div className="grid h-24 w-24 place-items-center rounded-full border border-gold/40 bg-raised font-display text-4xl text-gold">{profile.nickname.slice(0, 1) || '?'}</div>
-        <h2 className="mt-3 font-display text-xl font-semibold">{profile.fullName || 'ยังไม่ได้ตั้งชื่อ'}</h2>
-        <p className="text-sm text-mute">ชื่อเล่น {profile.nickname || '-'}</p>
-        {user ? (
-          <p className="mt-1 text-xs text-purple-400">{user.email}</p>
-        ) : (
-          <p className="mt-1 text-xs text-mute">ใช้งานแบบ Guest</p>
-        )}
-        <div className="mt-4 flex gap-2 text-sm">
-          <span className="rounded-full bg-surface px-3 py-1.5">อายุ {profile.age || '-'}</span>
-          <span className="rounded-full bg-surface px-3 py-1.5">{profile.relationship || 'ไม่ระบุสถานะ'}</span>
+        <div className="h-28 w-28 overflow-hidden rounded-full border-2 border-gold/50 bg-raised shadow-[0_0_24px_rgba(168,85,247,0.16)]">
+          <img
+            src={avatarId === 'live' ? '/live.png' : '/brak.png'}
+            alt="รูปโปรไฟล์"
+            className="h-full w-full object-cover"
+          />
         </div>
+
+        <h2 className="mt-4 text-center font-display text-xl font-semibold text-ink">
+          {profile.fullName || 'ยังไม่ได้ตั้งชื่อ'}
+        </h2>
+
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-sm text-mute">
+          <span>{profile.nickname || 'ยังไม่มีชื่อเล่น'}</span>
+          <span className="text-gold/60">|</span>
+          <span>อายุ {profile.age || '-'}</span>
+          <span className="text-gold/60">|</span>
+          <span>{profile.relationship || 'ไม่ระบุสถานะ'}</span>
+        </div>
+
+        {!user && (
+          <span className="mt-3 rounded-full border border-gold/25 bg-gold/10 px-4 py-1.5 text-xs font-medium text-gold-soft">
+            ใช้งานแบบ Guest
+          </span>
+        )}
+
+        <button
+          onClick={() => { setForm(profile); setSelectedAvatarId(avatarId); setEditing(true) }}
+          disabled={!ready || avatarLoading || avatarSaving}
+          className="mt-6 flex h-12 w-full max-w-xs items-center justify-center gap-2 rounded-2xl border border-gold/40 bg-gold/10 font-semibold text-gold-soft transition hover:bg-gold/20 active:scale-[.98]"
+        >
+          แก้ไขโปรไฟล์
+        </button>
       </div>
+
+      {!user && (
+        <div className="mx-4 mt-6 grid grid-cols-2 gap-3">
+          <button
+            onClick={() => nav('/login')}
+            className="flex h-14 items-center justify-center rounded-2xl border border-gold/50 bg-gold/10 text-sm font-semibold text-gold-soft transition hover:bg-gold/20 active:scale-[.98]"
+          >
+            เข้าสู่ระบบ
+          </button>
+          <button
+            onClick={() => nav('/register')}
+            className="flex h-14 items-center justify-center rounded-2xl border border-gold/50 bg-gold/10 text-sm font-semibold text-gold-soft transition hover:bg-gold/20 active:scale-[.98]"
+          >
+            สมัครสมาชิก
+          </button>
+        </div>
+      )}
 
       <ul className="mx-4 mt-6 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
         {menu.map((m) => (
@@ -92,24 +153,6 @@ export default function Profile() {
         Witchyu v1.0.0
       </p>
 
-      <BottomSheet open={contactOpen} title="ติดต่อ Witchyu" onClose={() => setContactOpen(false)}>
-        <p className="text-sm text-mute">เวลาทำการ: {SHOP.hoursLabel}</p>
-        <a
-          href="https://www.instagram.com/witchyu_2006?xtok=MTY1dzFwYTZxcHg2Ng%3D%3D&utm_source=qr"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-3 flex h-12 items-center justify-center gap-2 rounded-2xl bg-gold font-semibold text-white active:scale-[.98]"
-        >
-          <Instagram size={18} /> Instagram @witchyu_2006
-        </a>
-        <button
-          onClick={() => { setContactOpen(false); nav('/chat') }}
-          className="mt-3 flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-raised font-semibold text-ink"
-        >
-          <MessageCircle size={18} /> ไปที่แชต
-        </button>
-      </BottomSheet>
-
       <Modal
         open={askClear}
         danger
@@ -122,7 +165,7 @@ export default function Profile() {
         ข้อมูลที่จำไว้ในอุปกรณ์นี้จะถูกลบ (การจองที่ทำไปแล้วไม่ได้รับผลกระทบ)
       </Modal>
 
-      <BottomSheet open={editing} title="ข้อมูลส่วนตัว" onClose={() => setEditing(false)}>
+      <BottomSheet open={editing} title="แก้ไขโปรไฟล์" onClose={() => setEditing(false)}>
         <div className="grid gap-3">
           <input className={input} placeholder="ชื่อเล่น" value={form.nickname} onChange={(e) => setForm({ ...form, nickname: e.target.value })} />
           <input className={input} placeholder="ชื่อจริง" value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} />
@@ -132,7 +175,50 @@ export default function Profile() {
               <button key={r} onClick={() => setForm({ ...form, relationship: r })} className={`h-11 rounded-full px-4 text-sm ${form.relationship === r ? 'bg-gold font-semibold text-night' : 'bg-raised text-mute'}`}>{r}</button>
             ))}
           </div>
-          <button onClick={save} className="mt-2 h-14 rounded-2xl bg-gold font-semibold text-night">บันทึก</button>
+
+          <div className="mt-2">
+            <p className="mb-2 text-sm font-medium text-ink">เลือกรูปโปรไฟล์</p>
+            <div className="grid grid-cols-2 gap-3">
+              {([
+                { id: 'live', label: 'รูปโปรไฟล์ 1', src: '/live.png' },
+                { id: 'brak', label: 'รูปโปรไฟล์ 2', src: '/brak.png' },
+              ] as const).map((avatar) => (
+                <button
+                  key={avatar.id}
+                  type="button"
+                  aria-pressed={selectedAvatarId === avatar.id}
+                  onClick={() => setSelectedAvatarId(avatar.id)}
+                  className={`overflow-hidden rounded-2xl border-2 bg-raised text-center transition ${
+                    selectedAvatarId === avatar.id
+                      ? 'border-gold ring-2 ring-gold/20'
+                      : 'border-line'
+                  }`}
+                >
+                  <img src={avatar.src} alt={avatar.label} className="aspect-square w-full object-cover" />
+                  <span className="block px-2 py-2 text-xs font-medium text-ink">{avatar.label}</span>
+                  {selectedAvatarId === avatar.id && (
+                    <span className="block pb-2 text-[11px] font-semibold text-gold">เลือกแล้ว</span>
+                  )}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <button
+            onClick={save}
+            disabled={avatarSaving}
+            className="mt-2 h-14 rounded-2xl bg-gold font-semibold text-night disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {avatarSaving ? 'กำลังบันทึก...' : 'บันทึก'}
+          </button>
+
+          <button
+            onClick={() => hasSavedCustomer ? setAskClear(true) : toast('ยังไม่มีข้อมูลที่บันทึกไว้ในอุปกรณ์นี้', 'info')}
+            className="flex h-12 items-center justify-center gap-2 rounded-2xl border border-bad/30 bg-bad/5 text-sm font-medium text-bad"
+          >
+            <Trash2 size={17} />
+            ล้างข้อมูลที่บันทึกไว้
+          </button>
         </div>
       </BottomSheet>
     </div>

@@ -39,8 +39,13 @@ export async function listMessages(viewer: Viewer, bookingId: string, q: { limit
   const hasMore = rows.length > q.limit
   const messages = rows.slice(0, q.limit).reverse().map(toMessageDto)
   const first = messages[0]
+  const customerAvatar = await prisma.customerAvatar.findUnique({
+    where: { clientId: booking.user.clientId },
+    select: { avatarId: true },
+  })
   return {
     booking: toBookingDto(booking),
+    avatarId: customerAvatar?.avatarId === 'brak' ? 'brak' : 'live',
     messages,
     hasMore,
     nextBefore: hasMore && first ? encodeCursor(first.createdAt, first.id) : undefined,
@@ -156,11 +161,24 @@ async function unreadByBooking(ids: string[], fromRole: ChatRole): Promise<Map<s
   return new Map(rows.map((r) => [r.bookingId, r._count._all]))
 }
 
-type ThreadBooking = Prisma.BookingGetPayload<{ include: { messages: true } }>
+type ThreadBooking = Prisma.BookingGetPayload<{
+  include: {
+    messages: true
+    user: { select: { clientId: true } }
+  }
+}>
 
-function toThreads(role: ChatRole, bookings: ThreadBooking[], unread: Map<string, number>) {
+async function toThreads(role: ChatRole, bookings: ThreadBooking[], unread: Map<string, number>) {
+  const clientIds = [...new Set(bookings.map((b) => b.user.clientId))]
+  const avatars = await prisma.customerAvatar.findMany({
+    where: { clientId: { in: clientIds } },
+    select: { clientId: true, avatarId: true },
+  })
+  const avatarByClientId = new Map(avatars.map((avatar) => [avatar.clientId, avatar.avatarId]))
+
   const threads = bookings.map((b) => ({
     booking: toBookingDto(b),
+    avatarId: avatarByClientId.get(b.user.clientId) === 'brak' ? 'brak' : 'live',
     lastMessage: b.messages[0] ? toMessageDto(b.messages[0]) : null,
     unread: unread.get(b.id) ?? 0,
     canSend: canSend(role, b.status),
@@ -176,7 +194,7 @@ const lastMessage = { messages: { orderBy: { createdAt: 'desc' as const }, take:
 export async function customerThreads(clientId: string) {
   const bookings = await prisma.booking.findMany({
     where: { user: { clientId }, status: { in: ['confirmed', 'completed'] } },
-    include: lastMessage,
+    include: { ...lastMessage, user: { select: { clientId: true } } },
     orderBy: [{ date: 'desc' }, { time: 'desc' }],
     take: 100,
   })
@@ -187,7 +205,7 @@ export async function customerThreads(clientId: string) {
 export async function adminThreads() {
   const bookings = await prisma.booking.findMany({
     where: { messages: { some: {} } },
-    include: lastMessage,
+    include: { ...lastMessage, user: { select: { clientId: true } } },
     take: 500, // ร้านขนาดเล็กพอ — ถ้าบทสนทนาเกินนี้ค่อยทำแบ่งหน้า
   })
   return toThreads('admin', bookings, await unreadByBooking(bookings.map((b) => b.id), 'customer'))

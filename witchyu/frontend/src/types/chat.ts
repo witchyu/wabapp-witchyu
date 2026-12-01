@@ -1,6 +1,7 @@
 import type { Booking } from './index'
 
 export type ChatRole = 'customer' | 'admin'
+export type ChatAvatarId = 'live' | 'brak'
 
 export interface ChatMessage {
   id: string
@@ -16,6 +17,7 @@ export interface ChatMessage {
 
 export interface ChatThread {
   booking: Booking
+  avatarId: ChatAvatarId
   lastMessage: ChatMessage | null
   unread: number
   canSend: boolean
@@ -23,6 +25,7 @@ export interface ChatThread {
 
 export interface ChatPage {
   booking: Booking
+  avatarId: ChatAvatarId
   messages: ChatMessage[]
   hasMore: boolean
   nextBefore?: string

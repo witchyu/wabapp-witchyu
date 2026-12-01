@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../services/api'
 import type { Booking } from '../types'
-import type { ChatMessage, ChatPage, ChatRole } from '../types/chat'
+import type { ChatAvatarId, ChatMessage, ChatPage, ChatRole } from '../types/chat'
 import { markOwnRead, mergeMessages, newClientMsgId } from '../utils/chat'
 import { useChatSocket } from './useChatSocket'
 
@@ -20,6 +20,7 @@ export function useConversation({ role, bookingId, fetchPage, sendApi }: Opts) {
   const { socket, connected, adminsOnline } = useChatSocket()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [booking, setBooking] = useState<Booking | null>(null)
+  const [avatarId, setAvatarId] = useState<ChatAvatarId>('live')
   const [canSend, setCanSend] = useState(false)
   const [cannotSendReason, setReason] = useState('')
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading')
@@ -42,6 +43,7 @@ export function useConversation({ role, bookingId, fetchPage, sendApi }: Opts) {
 
   const applyMeta = (p: ChatPage) => {
     setBooking(p.booking)
+    setAvatarId(p.avatarId === 'brak' ? 'brak' : 'live')
     setCanSend(p.canSend)
     setReason(p.cannotSendReason ?? '')
   }
@@ -185,7 +187,7 @@ export function useConversation({ role, bookingId, fetchPage, sendApi }: Opts) {
   }, [])
 
   return {
-    messages, booking, canSend, cannotSendReason, status, error, hasMore, loadingOlder, loadOlder,
+    messages, booking, avatarId, canSend, cannotSendReason, status, error, hasMore, loadingOlder, loadOlder,
     reload: () => setTick((t) => t + 1),
     send, retry, notifyTyping, stopTyping, peerTyping, sendError, clearSendError: () => setSendError(''),
     connected,

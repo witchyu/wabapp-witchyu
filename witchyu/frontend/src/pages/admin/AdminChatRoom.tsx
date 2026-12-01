@@ -43,7 +43,7 @@ export default function AdminChatRoom() {
         title={b ? `${b.customer.nickname} (${b.customer.fullName})` : 'แชต'}
         bookingMeta={b ? `${dateShort(b.date)} ${b.time} · ${b.id}` : undefined}
         subtitle={b ? b.serviceName : undefined}
-        avatar={<CustomerAvatar name={b?.customer.nickname ?? ''} />}
+        avatar={<CustomerAvatar name={b?.customer.nickname ?? ''} avatarId={conv.avatarId} />}
         onBack={() => nav('/admin/chat')}
         onDeleteMessage={(message) => setAskDelete(message)}
       />

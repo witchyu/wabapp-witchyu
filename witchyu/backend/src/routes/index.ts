@@ -12,6 +12,7 @@ import { customerChat } from '../controllers/chatController'
 import { getPublicShop } from '../services/shopService'
 import { customerAuthRoutes } from './customerAuth'
 import { notificationRoutes } from './notifications'
+import { customerAvatarRoutes } from './customerAvatar'
 
 
 const paymentSlipUpload = multer({
@@ -29,6 +30,7 @@ const paymentSlipUpload = multer({
 export const api = Router()
 api.use('/auth', customerAuthRoutes)
 api.use('/notifications', notificationRoutes)
+api.use('/profile/avatar', customerAvatarRoutes)
 
 // ไม่แตะฐานข้อมูล: ตัว monitor ที่ยิงถี่ ๆ จะไม่ทำให้ Neon ตื่นค้างจนโควตาชั่วโมงคอมพิวต์หมด
 api.get('/health', (_req, res) => {

@@ -7,8 +7,14 @@ import { adminApi } from '../../services/adminApi'
 import { errorMessage } from '../../services/api'
 import type { ChatThread } from '../../types/chat'
 
-export const CustomerAvatar = ({ name, size = 40 }: { name: string; size?: number }) => (
-  <span className="grid shrink-0 place-items-center rounded-full border border-gold/40 bg-raised font-display text-gold" style={{ width: size, height: size }}>{name.slice(0, 1) || '?'}</span>
+export const CustomerAvatar = ({ name, avatarId, size = 40 }: { name: string; avatarId: 'live' | 'brak'; size?: number }) => (
+  <span className="grid shrink-0 place-items-center overflow-hidden rounded-full border border-gold/40 bg-raised" style={{ width: size, height: size }}>
+    <img
+      src={avatarId === 'brak' ? '/brak.png' : '/live.png'}
+      alt={`รูปโปรไฟล์ ${name}`}
+      className="h-full w-full object-cover"
+    />
+  </span>
 )
 
 export default function AdminChats() {
@@ -33,7 +39,7 @@ export default function AdminChats() {
 
   return (
     <div className="mx-auto max-w-3xl">
-      <ThreadList threads={threads} role="admin" hrefOf={(t) => `/admin/chat/${t.booking.id}`} titleOf={(t) => `${t.booking.customer.nickname} (${t.booking.customer.fullName})`} avatarOf={(t) => <CustomerAvatar name={t.booking.customer.nickname} size={44} />} />
+      <ThreadList threads={threads} role="admin" hrefOf={(t) => `/admin/chat/${t.booking.id}`} titleOf={(t) => `${t.booking.customer.nickname} (${t.booking.customer.fullName})`} avatarOf={(t) => <CustomerAvatar name={t.booking.customer.nickname} avatarId={t.avatarId} size={44} />} />
     </div>
   )
 }

@@ -338,3 +338,11 @@ model SystemLog {
   @@index([createdAt])
   @@index([level, createdAt])
 }
+
+model CustomerAvatar {
+  id        String   @id @default(cuid())
+  clientId  String   @unique
+  avatarId  String   @default("live")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
