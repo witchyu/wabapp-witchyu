@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { ClipboardX } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import CustomerHeader from '../components/CustomerHeader'
 import StatusBadge from '../components/StatusBadge'
 import { EmptyState, ErrorState, Spinner } from '../components/states'
 import { useBooking } from '../hooks/useBooking'
@@ -23,12 +23,12 @@ export default function Bookings() {
     .filter(current.match)
     .sort((a, b) => (tab === 'upcoming' ? `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`) : `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)))
 
-  if (bookingsStatus === 'loading') return <div><PageHeader title="การจอง" /><Spinner /></div>
-  if (bookingsStatus === 'error') return <div><PageHeader title="การจอง" /><ErrorState title="โหลดรายการจองไม่สำเร็จ" text={bookingsError} onRetry={refreshBookings} /></div>
+  if (bookingsStatus === 'loading') return <div><CustomerHeader title="การจอง" /><Spinner /></div>
+  if (bookingsStatus === 'error') return <div><CustomerHeader title="การจอง" /><ErrorState title="โหลดรายการจองไม่สำเร็จ" text={bookingsError} onRetry={refreshBookings} /></div>
 
   return (
     <div>
-      <PageHeader title="การจอง" />
+      <CustomerHeader title="การจอง" />
       <div className="grid grid-cols-3 gap-1 px-4 pt-3">
         {TABS.map((t) => (
           <button key={t.id} onClick={() => setTab(t.id)} className={`h-11 rounded-xl text-sm font-medium ${tab === t.id ? 'bg-gold text-night' : 'bg-surface text-mute'}`}>

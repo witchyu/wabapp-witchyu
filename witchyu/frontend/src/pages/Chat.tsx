@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { MessageCircle } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import CustomerHeader from '../components/CustomerHeader'
 import ThreadList from '../components/chat/ThreadList'
 import { EmptyState, ErrorState, Spinner } from '../components/states'
 import { useChatSocket } from '../hooks/useChatSocket'
@@ -33,7 +33,7 @@ export default function Chat() {
 
   return (
     <div>
-      <PageHeader title="แชต" />
+      <CustomerHeader title="แชต" />
       {!threads && !error && <Spinner />}
       {!threads && error && <ErrorState title="โหลดรายการแชตไม่สำเร็จ" text={error} onRetry={load} />}
       {threads && threads.length === 0 && (

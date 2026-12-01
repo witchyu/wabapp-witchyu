@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ChevronRight, LogOut, Trash2 } from 'lucide-react'
-import PageHeader from '../components/PageHeader'
+import CustomerHeader from '../components/CustomerHeader'
 import BottomSheet from '../components/BottomSheet'
 import Modal from '../components/Modal'
 import { useBooking } from '../hooks/useBooking'
@@ -82,7 +82,7 @@ export default function Profile() {
 
   return (
     <div>
-      <PageHeader title="โปรไฟล์" />
+      <CustomerHeader title="โปรไฟล์" />
       <div className="flex flex-col items-center px-5 pt-6">
         <div className="h-28 w-28 overflow-hidden rounded-full border-2 border-gold/50 bg-raised shadow-[0_0_24px_rgba(168,85,247,0.16)]">
           <img
