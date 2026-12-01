@@ -22,8 +22,8 @@ export interface UpdateBookingPayload {
 export const bookingApi = {
   services: () => api.get<{ services: Service[] }>('/services').then((r) => r.services),
   shop: () => api.get<ShopStatus>('/shop'),
-  slots: (date: string, serviceIds: string[]) =>
-    api.get<DaySlots>(`/time-slots?date=${encodeURIComponent(date)}&serviceIds=${serviceIds.map(encodeURIComponent).join(',')}`),
+  slots: (date: string, serviceIds: string[], mode: 'booking' | 'display' = 'booking') =>
+    api.get<DaySlots>(`/time-slots?date=${encodeURIComponent(date)}&serviceIds=${serviceIds.map(encodeURIComponent).join(',')}&mode=${mode}`),
   list: () => api.get<{ bookings: Booking[] }>('/bookings').then((r) => r.bookings),
   get: (id: string) => api.get<{ booking: Booking }>(`/bookings/${encodeURIComponent(id)}`).then((r) => r.booking),
   create: (p: CreateBookingPayload) => api.post<{ booking: Booking }>('/bookings', p).then((r) => r.booking),

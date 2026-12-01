@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Bell, CalendarPlus, Clock, Instagram, MessageCircle, Moon, MoreHorizontal, Phone, Sparkles, Sun } from 'lucide-react'
+import { Bell, CalendarPlus, Instagram, MessageCircle, Moon, MoreHorizontal, Phone, Sparkles, Sun } from 'lucide-react'
 import { SHOP } from '../data/shop'
 import { bookingApi } from '../services/bookingApi'
 import type { DaySlots } from '../types'
