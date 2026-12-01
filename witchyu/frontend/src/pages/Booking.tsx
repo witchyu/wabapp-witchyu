@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarX, ChevronLeft, ListChecks, Loader2, X } from 'lucide-react'
+import { useNavigate, useSearchParams, useOutletContext } from 'react-router-dom'
+import { CalendarX, ChevronLeft, ChevronRight, ListChecks, Loader2, X } from 'lucide-react'
 import StepInfo from '../components/booking/StepInfo'
 import StepService from '../components/booking/StepService'
 import StepDateTime from '../components/booking/StepDateTime'
@@ -20,6 +20,10 @@ export default function Booking() {
   const nav = useNavigate()
   const toast = useToast()
   const [params] = useSearchParams()
+  const { navOpen, setNavOpen } = useOutletContext<{
+    navOpen: boolean
+    setNavOpen: (open: boolean) => void
+  }>()
   const { draft, patchDraft, setMulti, resetDraft, createBooking, setProfile } = useBooking()
   const [step, setStep] = useState(0)
   const [submitting, setSubmitting] = useState(false)
@@ -76,9 +80,9 @@ export default function Booking() {
   const last = step === TITLES.length - 1
 
   return (
-    <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-line bg-night/90 px-3 pb-3 backdrop-blur" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}>
-        <div className="flex items-center gap-2">
+    <div className="min-h-screen pb-40 lg:pb-28">
+      <header className="sticky top-0 z-20 border-b border-line bg-night/90 px-4 pb-4 backdrop-blur lg:px-8" style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}>
+        <div className="mx-auto flex max-w-6xl items-center gap-3">
           <button onClick={back} aria-label="ย้อนกลับ" className="grid h-11 w-11 place-items-center rounded-full active:bg-raised"><ChevronLeft size={24} /></button>
           <div className="flex-1">
             <div className="text-xs text-mute">ขั้นตอนที่ {step + 1} จาก {TITLES.length}</div>
@@ -90,12 +94,12 @@ export default function Booking() {
             <button onClick={() => setMulti(true)} className="flex h-11 items-center gap-1.5 rounded-full bg-gold px-4 text-sm font-semibold text-night"><ListChecks size={16} />เลือกหลายรายการ</button>
           ))}
         </div>
-        <div className="mt-3 flex gap-1.5 px-2" aria-hidden>
+        <div className="mx-auto mt-4 flex max-w-6xl gap-2 px-2" aria-hidden>
           {TITLES.map((_, i) => <span key={i} className={`h-1 flex-1 rounded-full transition-colors ${i <= step ? 'bg-gold' : 'bg-line'}`} />)}
         </div>
       </header>
 
-      <div className={`mx-auto px-4 pb-44 pt-5 ${step === 1 ? 'max-w-6xl' : 'max-w-2xl'}`}>
+      <div className={`mx-auto w-full px-5 pb-8 pt-6 lg:px-8 lg:pt-8 ${step === 1 ? 'max-w-6xl' : 'max-w-3xl'}`}>
         {step === 0 && <StepInfo />}
         {step === 1 && <StepService />}
         {step === 2 && <StepDateTime />}
@@ -104,22 +108,50 @@ export default function Booking() {
       </div>
 
       <div
-        className="fixed inset-x-0 z-40 border-t border-line bg-surface/95 px-4 pt-3 backdrop-blur"
-        style={{
-          bottom: 'calc(64px + env(safe-area-inset-bottom, 0px))',
-          paddingBottom: '12px',
-        }}
+        className={`fixed inset-x-0 ${
+          navOpen
+            ? 'bottom-[calc(64px+env(safe-area-inset-bottom,0px))]'
+            : 'bottom-[env(safe-area-inset-bottom,0px)]'
+        } z-40 border-t border-line bg-surface/95 px-4 pt-3 shadow-[0_-12px_40px_rgba(0,0,0,0.18)] backdrop-blur lg:bottom-0 lg:px-8`}
+        style={{ paddingBottom: '12px' }}
       >
-        <div className={`mx-auto ${step === 1 ? 'max-w-6xl' : 'max-w-2xl'}`}>
+        <div className={`mx-auto w-full ${step === 1 ? 'max-w-6xl' : 'max-w-3xl'}`}>
           {step >= 1 && draft.serviceIds.length > 0 && (
             <div className="mb-2 flex items-center justify-between text-sm">
               <span className="text-mute">เลือกแล้ว {draft.serviceIds.length} รายการ</span>
               <span className="font-semibold text-gold">รวม {selectionTotal(draft.serviceIds, draft.questionCount)} บาท</span>
             </div>
           )}
-          <button disabled={submitting} onClick={last ? confirm : next} className="flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-gold text-base font-semibold text-night active:scale-[.98] disabled:opacity-70">
-            {submitting ? <><Loader2 className="animate-spin" size={20} />กำลังจอง</> : last ? 'ยืนยันการจอง' : 'ถัดไป'}
-          </button>
+          <div className={`grid gap-3 ${navOpen ? "grid-cols-2" : "grid-cols-[minmax(0,1fr)_44px_minmax(0,1fr)]"}`}>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={back}
+              className="flex h-14 items-center justify-center gap-2 rounded-2xl border border-line bg-raised text-base font-semibold text-ink active:scale-[.98] disabled:opacity-70"
+            >
+              <ChevronLeft size={20} />
+              ก่อนหน้า
+            </button>
+            {!navOpen && (
+              <button
+                type="button"
+                onClick={() => setNavOpen(true)}
+                aria-label="ขยายเมนู"
+                aria-expanded={false}
+                className="flex h-11 w-11 self-center items-center justify-center justify-self-center rounded-full border-2 border-gold/70 transition-all duration-300 hover:border-gold hover:scale-105 active:scale-95"
+              >
+                <span className="h-2 w-2 rounded-full bg-gold" />
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={last ? confirm : next}
+              className="flex h-14 items-center justify-center gap-2 rounded-2xl bg-gold text-base font-semibold text-night active:scale-[.98] disabled:opacity-70"
+            >
+              {submitting ? <><Loader2 className="animate-spin" size={20} />กำลังจอง</> : last ? 'ยืนยันการจอง' : <>ถัดไป<ChevronRight size={20} /></>}
+            </button>
+          </div>
         </div>
       </div>
     </div>

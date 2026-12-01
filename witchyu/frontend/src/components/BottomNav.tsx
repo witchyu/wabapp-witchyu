@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   CalendarPlus,
@@ -57,15 +56,22 @@ function NavItem({
   )
 }
 
-export default function BottomNav() {
-  const [open, setOpen] = useState(true)
+export default function BottomNav({
+  open,
+  onToggle,
+  showToggleInNav,
+}: {
+  open: boolean
+  onToggle: () => void
+  showToggleInNav: boolean
+}) {
 
   return (
     <nav
       className={`fixed inset-x-0 bottom-0 z-40 w-full pb-[max(env(safe-area-inset-bottom),12px)] transition-all duration-500 ease-in-out ${
-        open
-          ? 'border-t border-line/80 bg-surface/95 shadow-[0_-8px_24px_rgba(0,0,0,0.16)] backdrop-blur-xl'
-          : 'border-transparent bg-transparent shadow-none backdrop-blur-none'
+        open || showToggleInNav
+          ? 'pointer-events-auto border-t border-line/80 bg-surface/95 shadow-[0_-8px_24px_rgba(0,0,0,0.16)] backdrop-blur-xl'
+          : 'pointer-events-none border-transparent bg-transparent shadow-none backdrop-blur-none'
       }`}
       aria-label="เมนูหลัก"
     >
@@ -86,15 +92,17 @@ export default function BottomNav() {
         </li>
 
         <li className="flex h-14 w-16 shrink-0 items-center justify-center">
-          <button
-            type="button"
-            onClick={() => setOpen((value) => !value)}
-            aria-label={open ? 'พับเมนู' : 'ขยายเมนู'}
-            aria-expanded={open}
-            className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-gold/70 transition-all duration-300 hover:border-gold hover:scale-105 active:scale-95"
-          >
-            <span className="h-2 w-2 rounded-full bg-gold" />
-          </button>
+          {(open || showToggleInNav) && (
+            <button
+              type="button"
+              onClick={onToggle}
+              aria-label={open ? 'พับเมนู' : 'ขยายเมนู'}
+              aria-expanded={open}
+              className="flex h-11 w-11 items-center justify-center rounded-full border-2 border-gold/70 transition-all duration-300 hover:border-gold hover:scale-105 active:scale-95"
+            >
+              <span className="h-2 w-2 rounded-full bg-gold" />
+            </button>
+          )}
         </li>
 
         <li

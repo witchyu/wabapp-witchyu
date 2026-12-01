@@ -150,7 +150,7 @@ export default function Profile() {
       </ul>
 
       <p className="mt-8 mb-4 text-center text-xs text-mute">
-        Witchyu v1.0.0
+        Witchyu เวอร์ชั่น 1.2.2.22
       </p>
 
       <Modal
